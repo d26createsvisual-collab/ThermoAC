@@ -1,53 +1,99 @@
 // Draws the tube and the connecting scene. Ported from LiquidView.swift, PourScene.swift and FrostTexture.swift.
 import { vertex, homeShader, pourShader, uniformNames, storyNames } from './shaders.js';
 import { TubeLayout, PourLayout } from './motion.js';
+import { Simple } from './simple.js';
 
+const older = source => source.replace('#version 300 es\n', '').replace('precision highp sampler2D;\n', '').replace('out vec4 color;\n', '')
+  .replace('in vec2 q;', 'attribute vec2 q;').replace(/\btexture\(/g, 'texture2D(').replace(/\bcolor = /g, 'gl_FragColor = ');
+
+/** Uses the best drawing the phone has: WebGL 2, then WebGL 1, then a simpler picture that needs no graphics chip at all. */
 export class Picture {
-  #gl; #home; #pour; #scale; #slow = 0; #frames = 0;
-  constructor(canvas) {
+  kind = ''; gpu = ''; trouble = ''; quality = 1; rate = 0;
+  #gl; #home; #pour; #simple = null; #frost = null; #lost = false;
+
+  constructor(canvas, wanted) {
     this.canvas = canvas;
-    const gl = this.#gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'high-performance' });
-    if (!gl) throw new Error('This browser has no WebGL 2.');
-    this.#setUp();
-    canvas.addEventListener('webglcontextlost', e => e.preventDefault());
-    canvas.addEventListener('webglcontextrestored', () => this.#setUp());
+    for (const kind of ['webgl2', 'webgl']) {
+      if (wanted && wanted !== kind) continue;
+      try {
+        const options = { alpha: false, antialias: false, depth: false, powerPreference: 'high-performance' };
+        const gl = this.canvas.getContext(kind, options) || (kind === 'webgl' && this.canvas.getContext('experimental-webgl', options));
+        if (!gl) throw new Error(`no ${kind}`);
+        this.#gl = gl; this.kind = kind; this.#setUp(); this.#watch(this.canvas);
+        const info = gl.getExtension('WEBGL_debug_renderer_info');
+        this.gpu = gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER);
+        return;
+      } catch (error) { this.trouble += `${error.message || error}\n`; this.#fresh(); }
+    }
+    this.#simplify();
+  }
+  /** A canvas can only ever be used one way, so trying another needs a new one. */
+  #fresh() { const next = this.canvas.cloneNode(); this.canvas.replaceWith(next); this.canvas = next; }
+  #simplify() { if (this.#simple) return; this.#fresh(); this.kind = 'simple'; this.#simple = new Simple(this.canvas); }
+
+  #watch(canvas) {
+    canvas.addEventListener('webglcontextlost', e => {
+      e.preventDefault(); this.#lost = true;
+      setTimeout(() => { if (this.#lost) { this.trouble += 'graphics lost\n'; this.#simplify(); } }, 2500);
+    });
+    canvas.addEventListener('webglcontextrestored', () => { this.#lost = false; if (!this.#simple) this.#setUp(); });
   }
   #setUp() {
     const gl = this.#gl;
     this.#home = this.#program(homeShader, []); this.#pour = this.#program(pourShader, storyNames);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
-    growFrost().then(c => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c));
+    (this.#frost ??= growFrost()).then(c => { if (!this.#simple) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); });
   }
   #program(source, story) {
-    const gl = this.#gl, p = gl.createProgram();
+    const gl = this.#gl, p = gl.createProgram(), fit = this.kind === 'webgl' ? older : s => s;
     for (const [kind, text] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, source]]) {
-      const s = gl.createShader(kind); gl.shaderSource(s, text); gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+      const s = gl.createShader(kind); gl.shaderSource(s, fit(text)); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${this.kind} shader: ${gl.getShaderInfoLog(s)}`);
       gl.attachShader(p, s);
     }
-    gl.linkProgram(p);
+    gl.bindAttribLocation(p, 0, 'q'); gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(`${this.kind} link: ${gl.getProgramInfoLog(p)}`);
     const at = (group, names) => names.map(n => gl.getUniformLocation(p, `${group}.${n}`));
     return { p, u: at('u', uniformNames), s: at('s', story) };
   }
-  /** Slower phones get fewer pixels rather than fewer frames. If that doesn't help, something else is slow, and the sharpness comes back. */
+
+  /** Slower phones get fewer pixels rather than fewer frames, and the simple picture if even that is too much. */
   pace(dt) {
-    if (dt > .1 || this.#settled) return;
-    this.#slow += dt; if (++this.#frames < 60) return;
-    const took = this.#slow / this.#frames; this.#slow = this.#frames = 0;
-    if (this.#before && took > this.#before * .9) { this.quality /= .8; this.#settled = true; return; }
-    this.#before = 0;
-    if (took > 1 / 50 && this.canvas.width * .8 > this.width) { this.#before = took; this.quality *= .8; }
+    if (dt > 1) { this.#time = this.#frames = 0; return; }                      // it was in the background
+    this.#time += dt; this.#frames++;
+    if (this.#time < (this.#checks < 4 ? .5 : 1)) return;
+    const took = this.#time / this.#frames; this.#time = this.#frames = 0; this.rate = Math.round(1 / took);
+    if (this.#simple || this.#checks++ === 0) return;                            // the first moments are always slow
+    if (this.#before) {
+      const helped = took < this.#before * .9; this.#before = 0;
+      if (!helped) {
+        if (took > 1 / 20) return this.#tooSlow();
+        this.quality = this.#was; this.#settled = true; return;                  // something else sets the pace, such as battery saver
+      }
+      this.#settled = false;
+    }
+    this.#bad = took > 1 / 20 ? this.#bad + 1 : 0;
+    if (took < 1 / 48 || (this.#settled && took < 1 / 27)) return;
+    const least = Math.min(1, .6 / this.#sharpness);
+    if (this.quality > least + .01) { this.#before = took; this.#was = this.quality; this.quality = Math.max(least, this.quality * Math.max(.5, Math.sqrt(1 / 60 / took))); }
+    else if (this.#bad >= 2) this.#tooSlow();
   }
-  #before = 0; #settled = false; width = 0;
-  quality = 1;
+  #tooSlow() { this.trouble += `only ${this.rate} frames a second\n`; this.#simplify(); }
+  #time = 0; #frames = 0; #checks = 0; #before = 0; #was = 1; #settled = false; #bad = 0; #sharpness = 1;
 
   draw(w, h, zoom, time, liquid, pour) {
-    const gl = this.#gl, scale = Math.min((window.devicePixelRatio || 1) * zoom, 2) * this.quality, W = Math.round(w * scale), H = Math.round(h * scale);
+    if (this.#simple) return this.#simple.draw(w, h, zoom, time, liquid, pour);
+    if (this.#lost) return;
+    const gl = this.#gl; this.#sharpness = Math.min((window.devicePixelRatio || 1) * zoom, 2);
+    const scale = this.#sharpness * this.quality, W = Math.max(1, Math.round(w * scale)), H = Math.max(1, Math.round(h * scale));
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
-    this.width = w * zoom; gl.viewport(0, 0, W, H);
+    gl.viewport(0, 0, W, H);
     const tube = new TubeLayout(w, h), use = pour ? this.#pour : this.#home, level = tube.y(liquid.level);
     gl.useProgram(use.p);
     const values = [w, H / scale, scale, time % 3600, level, w / 2, tube.top, tube.bottom, tube.radius, liquid.tilt, liquid.ripple, liquid.ripplePhase,

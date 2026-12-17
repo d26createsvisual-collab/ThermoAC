@@ -114,7 +114,8 @@ vec4 tubeScene(vec2 at, vec2 screen) {
 `;
 
 export const vertex = `#version 300 es
-void main() { vec2 q = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(q * 2. - 1., 0., 1.); }`;
+in vec2 q;
+void main() { gl_Position = vec4(q, 0., 1.); }`;
 export const homeShader = tube + `
 void main() { vec2 p = place(); color = tubeScene(p - vec2(u.cx, 0.), p); }`;
 export const pourShader = tube + `
@@ -148,7 +149,7 @@ void main() {
   float wide = mix(4. + max(along, 0.) * .155, 3. + max(along, 0.) * .030, s.focus);
   if (s.beam > .002) {
     float body = exp(-sq(across / wide)) * ramp(-2., 10., along) * ramp(reach * s.beam + 6., reach * s.beam - 40., along);
-    float dust = .55 + .75 * fbm(vec2(across / 26. + 3., along / 60. - u.time * .9));
+    float dust = .55; if (body > .002) dust += .75 * fbm(vec2(across / 26. + 3., along / 60. - u.time * .9));
     float beat = .72 + .5 * pow(.5 + .5 * sin(along / 15. - u.time * 26.), 3.) * (.45 + s.focus);
     vec3 ray = mix(icy, vec3(1.), .30 + .45 * s.focus);
     light += ray * body * dust * beat * mix(.62, 1.25, s.focus) * mix(1., .55, sat(along / reach)) * sat(s.beam * 1.4);
@@ -160,7 +161,7 @@ void main() {
   if (s.stream > .001 && p.y > slotY - 6.) {
     float k = clamp((p.y - slotY) / (mouth + 14. - slotY), 0., 1.), w = mix(s.acW * .70, 9.5 * s.size / .58, 1. - pow(1. - k, 1.9));
     float cx = s.x * k, x = (p.x - cx) / w, ends = ramp(s.streamTop - 26., s.streamTop + 10., p.y) * ramp(s.streamBottom + 4., s.streamBottom - 34., p.y);
-    float threads = fbm(vec2(x * 3.4 + 9., p.y / 95. - u.time * 2.3)) * .7 + noise(vec2(x * 9., p.y / 150. - u.time * 3.4)) * .5;
+    float threads = 0.; if (abs(x) < 2.4) threads = fbm(vec2(x * 3.4 + 9., p.y / 95. - u.time * 2.3)) * .7 + noise(vec2(x * 9., p.y / 150. - u.time * 3.4)) * .5;
     float body = exp(-pow(abs(x), 2.6) * 1.5) * mix(.30, 1.25, k * k);
     light += (bright * body * ramp(.28, .95, threads) * 1.5 + cool * body * .55 + cool * exp(-abs(p.x - cx) / (w + 30.)) * .18 * ramp(0., 90., p.y - slotY)) * ends * s.stream;
     vec2 hit = p - vec2(cx, min(s.streamBottom, level));

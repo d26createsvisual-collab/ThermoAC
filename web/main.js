@@ -35,6 +35,7 @@ let W = 402, H = 874, zoom = 1, tube, pour = null, dragStart = null, tray = null
 /** On a phone it fills the screen. On anything bigger it sits in the middle as a phone. */
 function layout() {
   const w = innerWidth, h = innerHeight, full = w < 600 && h >= 560;
+  if (w < 50 || h < 50) return;                                                           // some apps open pages before they have a size
   if (full) { W = w; H = h; zoom = 1; }
   else { W = 402; H = 874; zoom = Math.min((h - 40) / H, (w - 40) / W, 1.15); }
   phone.classList.toggle('framed', !full);
@@ -107,7 +108,7 @@ function sync() {
   }
   liquid.calm = reduced.matches;
   const accent = lightOf(s.mode, s.temperature).map(v => Math.round((v * .6 + .4) * 255));
-  phone.style.setProperty('--accent', `rgb(${accent})`);
+  phone.style.setProperty('--accent', `rgb(${accent})`); phone.style.setProperty('--light', accent.join(', '));
 
   roll(!s.isOn ? 'Off' : s.mode === 'fan' ? 'Fan' : String(s.temperature));
   $('reading').style.opacity = !c.canControl || !s.isOn ? .5 : c.sending.has('temperature') ? .7 : 1;
@@ -344,6 +345,15 @@ if (typeof DeviceMotionEvent !== 'undefined' && !DeviceMotionEvent.requestPermis
 climate.onChange = sync; reduced.onchange = sync;
 setInterval(() => { if (climate.now.offAt) tiles(); }, 1000);
 
+// Add ?check to the address to see how the phone is drawing it.
+const ask = new URLSearchParams(location.search), faults = [];
+addEventListener('error', e => faults.push(e.message)); addEventListener('unhandledrejection', e => faults.push(String(e.reason)));
+if (ask.has('check')) {
+  const box = document.body.appendChild(Object.assign(document.createElement('pre'), { id: 'check' }));
+  setInterval(() => { box.textContent = [`${picture?.kind || 'nothing'} · ${picture?.rate ?? 0} fps · quality ${(picture?.quality ?? 0).toFixed(2)}`, `${innerWidth} × ${innerHeight} @${devicePixelRatio} · reduced motion ${reduced.matches ? 'on' : 'off'}`,
+    picture?.gpu, navigator.userAgent, picture?.trouble.trim(), ...faults].filter(Boolean).join('\n'); }, 500);
+}
+
 let last = performance.now(); const began = last;
 function frame(now) {
   requestAnimationFrame(frame);
@@ -356,10 +366,10 @@ function frame(now) {
   if (pour?.stage === 'home') finishPour();
 }
 try {
-  layout(); picture = new Picture($('scene')); sync();
+  tube = new TubeLayout(W, H); layout(); picture = new Picture($('scene'), ask.get('draw')); sync();
   document.fonts?.ready.then(() => { drawn = ''; });
   requestAnimationFrame(frame);
 } catch (error) {
-  console.error(error);
+  console.error(error); faults.push(error.message);
   phone.innerHTML = '<p class="sorry">This browser can\'t draw Thermo. Please try the latest Chrome, Safari or Edge.</p>';
 }

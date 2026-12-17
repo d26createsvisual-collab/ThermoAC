@@ -22,7 +22,7 @@ function curve(points, t) {
     const [a, x] = points[i - 1], [b, y] = points[i];
     if (t <= b) { let k = (t - a) / (b - a); k *= k * (3 - 2 * k); return x + (y - x) * k; }
   }
-  return points.at(-1)[1];
+  return points[points.length - 1][1];
 }
 /** Timed to the pour, which starts the moment you say it beeped. */
 export function whoosh(c = ctx, at = c?.currentTime) {

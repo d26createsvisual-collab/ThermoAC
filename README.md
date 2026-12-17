@@ -4,7 +4,9 @@ A SwiftUI remote for an AC, shaped like a thermometer you can push around.
 
 ## Play with it in your browser
 
-The `web` folder is the same concept for any phone or computer, with nothing to install or build. To run it yourself, start a web server in that folder, for example `python3 -m http.server`, and open the address it shows. `vercel.json` tells Vercel to serve it as it is.
+**[thermoac.vercel.app](https://thermoac.vercel.app)**
+
+The `web` folder is the same concept for any phone or computer, with nothing to install or build. Older or slower phones get a simpler picture. Add `?check` to the address to see how a phone is drawing it. To run it yourself, start a web server in that folder, for example `python3 -m http.server`, and open the address it shows. `vercel.json` tells Vercel to serve it as it is.
 
 ## Try the app on your Mac
 

@@ -1,0 +1,7 @@
+.DS_Store
+xcuserdata/
+build/
+DerivedData/
+*.mp4
+*.mp4.sb-*
+Earlier version/

@@ -2,6 +2,17 @@
 
 A SwiftUI remote for an AC, shaped like a thermometer you can push around.
 
+## Try it on your Mac
+
+You need a Mac with Xcode 26 or later. No iPhone or Apple developer account needed.
+
+1. On GitHub, press Code, then Download ZIP, and unzip it.
+2. Open `ThermoAC.xcodeproj`.
+3. Pick an iPhone simulator at the top and press Run.
+4. Tap Connect your AC, hold the little remote, and slide it until the beam hits the blue light.
+
+This is a concept. The AC is simulated, so nothing is sent to a real one.
+
 ## Run it on your iPhone
 
 1. Open `ThermoAC.xcodeproj` in Xcode.

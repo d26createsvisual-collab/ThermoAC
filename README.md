@@ -2,7 +2,11 @@
 
 A SwiftUI remote for an AC, shaped like a thermometer you can push around.
 
-## Try it on your Mac
+## Play with it in your browser
+
+The `web` folder is the same concept for any phone or computer, with nothing to install or build. To run it yourself, start a web server in that folder, for example `python3 -m http.server`, and open the address it shows. `vercel.json` tells Vercel to serve it as it is.
+
+## Try the app on your Mac
 
 You need a Mac with Xcode 26 or later. No iPhone or Apple developer account needed.
 
@@ -51,4 +55,4 @@ In Xcode, choose the scheme called The Handover and press Run. It is a concept: 
 - `RemoteView.swift`: moves between the remote and The Pour
 - `Pour.swift`, `PourScene.swift`, `PourView.swift`: connecting an AC, its timing, its picture and its controls
 - `Handover.swift`, `HandoverScene.swift`, `HandoverView.swift`: the connecting screen, its timing, its picture and its controls
-
+- `web/`: the browser version. `shaders.js` is converted from `Shader.swift` and `PourScene.swift`, and `motion.js` and `climate.js` follow their Swift twins

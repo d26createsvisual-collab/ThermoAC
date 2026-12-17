@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Thermo: an AC remote you can play with</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="description" content="Point the remote at the AC, hold the beam on the light, and the cold air fills it up. A concept you can play with.">
+<meta name="theme-color" content="#000000">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Thermo: an AC remote you can play with">
+<meta property="og:description" content="Point the remote at the AC, hold the beam on the light, and the cold air fills it up.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@300..700&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<main id="phone">
+  <canvas id="scene" aria-hidden="true"></canvas>
+
+  <section id="home" aria-label="AC remote">
+    <canvas id="scale" aria-hidden="true"></canvas>
+    <div id="glass" role="slider" tabindex="0" aria-label="Target temperature" aria-valuemin="16" aria-valuemax="30"></div>
+    <button id="link" class="plain"><span class="icon"></span><span class="say"></span></button>
+    <div id="reading" aria-hidden="true"></div>
+    <button id="cooler" class="glass round" aria-label="Cooler"></button>
+    <button id="warmer" class="glass round" aria-label="Warmer"></button>
+    <button id="status" class="plain say" aria-live="polite"></button>
+    <div id="presets"></div>
+    <div id="away" hidden></div>
+    <div id="controls"><div id="tiles"></div><div id="tray" class="glass" hidden></div></div>
+  </section>
+
+  <section id="pour" aria-label="Connect your AC" hidden>
+    <div id="panel" aria-hidden="true">24</div>
+    <button id="grab" aria-label="Point the remote at the AC"></button>
+    <div id="words" class="say" aria-live="polite"></div>
+    <div id="answers"><button id="no" class="glass">No</button><button id="yes" class="glass">Yes, it beeped</button></div>
+    <button id="close" class="glass round" aria-label="Close"></button>
+  </section>
+
+  <dialog id="sheet" aria-labelledby="sheet-title">
+    <header><h2 id="sheet-title">Connection</h2><button id="done" class="glass">Done</button></header>
+    <h3>Demo AC signal</h3>
+    <div class="group">
+      <div id="signals" role="radiogroup" aria-label="Demo AC signal"></div>
+      <button id="again">Connect again</button>
+    </div>
+    <p>Weak loses every other change. None takes the AC offline. The demo room warms and cools faster than a real one.</p>
+    <div class="group"><a href="https://github.com/d26createsvisual-collab/ThermoAC" target="_blank" rel="noopener">See the code on GitHub</a></div>
+    <p>This is a concept. Nothing is sent to a real AC.</p>
+  </dialog>
+</main>
+<noscript><p class="sorry">Thermo needs JavaScript to run.</p></noscript>
+</body>
+</html>
